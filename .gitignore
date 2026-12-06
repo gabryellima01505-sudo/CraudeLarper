@@ -1,0 +1,36 @@
+# Build artifacts
+target/
+*.lib
+*.dll
+*.exe
+*.pdb
+*.exp
+
+# IDE/editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Cargo
+Cargo.lock
+
+# Local config
+darner.toml
+craudelarper.toml
+*.example.toml
+
+# Shader cache
+shader-cache/
+
+# d3d12ma build output
+crates/craudelarper-gpu/d3d12ma/*.obj
+crates/craudelarper-gpu/d3d12ma/*.lib
+
+# Bench kit
+tools/bench-kit/kit-config.json

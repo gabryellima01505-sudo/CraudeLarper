@@ -1,0 +1,149 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/*",
+    "apps/*",
+    "xtask",
+]
+
+exclude = ["tests/fixtures"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+# Internal crates
+craudelarper-core = { path = "crates/craudelarper-core" }
+craudelarper-formats = { path = "crates/craudelarper-formats" }
+craudelarper-game = { path = "crates/craudelarper-game" }
+craudelarper-gpu = { path = "crates/craudelarper-gpu" }
+craudelarper-hle = { path = "crates/craudelarper-hle" }
+craudelarper-loader = { path = "crates/craudelarper-loader" }
+craudelarper-pe = { path = "crates/craudelarper-pe" }
+craudelarper-pipeline = { path = "crates/craudelarper-pipeline" }
+craudelarper-shader = { path = "crates/craudelarper-shader" }
+craudelarper-simd = { path = "crates/craudelarper-simd" }
+craudelarper-tracy = { path = "crates/craudelarper-tracy" }
+
+# External crates - matching Darner/LARP versions
+anyhow = "1.0.104"
+thiserror = "2.0.21"
+clap = { version = "4.6.9", features = ["derive"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.2.2"
+object = { version = "0.41.0", default-features = false, features = ["read_core", "pe", "coff", "archive", "std"] }
+windows-sys = "0.61.2"
+windows = "0.62.2"
+windows-core = "0.62.2"
+blake3 = "1.8.7"
+# x86-64 decoding for moving the title's per-thread tables (loader).
+iced-x86 = { version = "1.22.0", default-features = false, features = ["std", "decoder", "instr_info"] }
+memchr = "2.8.3"
+# SIMD-accelerated pure-Rust zlib/deflate (Zlib license, runtime AVX2/SSE4.2 dispatch).
+zlib-rs = { version = "0.6.8", default-features = false, features = ["std"] }
+walkdir = "2.5.1"
+tempfile = "3.27.0"
+# Opus decoding for the console's audio decoder (BSD-3-Clause, pure Rust).
+opus-pure = "0.2.4"
+
+# GPU / Graphics
+wgpu = { version = "0.21", features = ["dx12", "dx11", "vulkan", "wgsl", "trace"] }
+naga = "0.16"
+dxil = "0.3"
+dxbc = "0.3"
+spirv = "0.6"
+spirv-cross = { version = "0.4", features = ["glsl", "hlsl", "msl"] }
+raw-window-handle = "0.6"
+raw-window-handle-winit = "0.1"
+
+# Audio
+cpal = { version = "0.15", features = ["jack", "wasapi", "alsa", "pulse"] }
+hound = "3.5"
+symphonia = { version = "0.5", features = ["vorbis", "opus", "flac", "mp3", "aac", "wav", "ogg"] }
+
+# Input
+gilrs = { version = "0.10", features = ["sdl2"] }
+sdl2 = { version = "0.37", features = ["game-controller", "haptic"] }
+
+# Profiling
+tracy-client = { version = "0.22", features = ["std"] }
+tracy-client-sys = "0.30.1"
+puffin = "0.3"
+puffin_egui = "0.3"
+
+# Compression
+zstd = { version = "0.13", features = ["multithread"] }
+lz4 = "0.9"
+flate2 = "1.0"
+
+# CLI / Config
+config = { version = "0.14", features = ["toml", "ini"] }
+dirs = "5.0"
+
+# Testing
+pretty_assertions = "1.4"
+
+# Memory allocator (for GPU crate - from Darner)
+# mimalloc = { version = "0.1.52", default-features = false }
+# Currently disabled due to build environment issues with libmimalloc-sys C++ compilation.
+
+# Build tools
+cc = "1"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# This fork: two style lints are let through until the newer code is tidied
+# (tuple-heavy signatures and indexed loops in the translator and GPU side).
+type_complexity = "allow"
+needless_range_loop = "allow"
+chunks_exact_to_as_chunks = "allow"
+sliced_string_as_bytes = "allow"
+collapsible_match = "allow"
+manual_clamp = "allow"
+implicit_saturating_sub = "allow"
+min_max = "allow"
+# Upstream warns on unsafe blocks without a SAFETY comment; eleven blocks in
+# this fork's newer GPU code still lack one.
+undocumented_unsafe_blocks = "allow"
+
+[profile.dev.package."*"]
+# Dependencies (hashing, parsing) are hot paths when chewing through
+# gigabytes of game data; keep them fast even in debug builds.
+opt-level = 2
+
+[profile.release]
+debug = "line-tables-only"
+# Across crates: every title call enters HLE and crosses into GPU,
+# and without this nothing is inlined over that line.
+lto = "thin"
+codegen-units = 1
+
+# The development build: release code generation plus the `diagnostics`
+# feature (`cargo build --profile diag -p craudelarper --features diagnostics`),
+# kept in its own folder so it does not evict the plain release build.
+[profile.diag]
+inherits = "release"
+
+# The profiling build: release code generation plus the `tracy` feature
+# (`cargo build --profile tracy -p craudelarper --features tracy`), in its own
+# folder beside release and diag.
+[profile.tracy]
+inherits = "release"
+
+# The quick build (`cargo build --locked --profile fast -p craudelarper`):
+# release code generation without the one-unit optimisation, for testing and development.
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 256
+incremental = true
