@@ -1517,6 +1517,7 @@ impl Own {
     ///
     /// # Safety
     /// An open list of ours, whose compute state is set anew behind this.
+    #[allow(clippy::too_many_arguments)]
     pub(super) unsafe fn record(
         &self,
         host: &Host,

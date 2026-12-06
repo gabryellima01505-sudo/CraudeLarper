@@ -1651,7 +1651,7 @@ mod kept {
 /// Where a page lives, or what a view starts with: a section and a page
 /// index in it.
 #[derive(Clone)]
-struct Slice {
+pub(crate) struct Slice {
     section: Arc<Section>,
     index: usize,
 }

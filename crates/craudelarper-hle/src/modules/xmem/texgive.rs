@@ -279,7 +279,7 @@ pub(crate) fn give_up(at: usize, len: usize, views: &mut Vec<(usize, usize)>) ->
         for (first, n) in runs(bits) {
             let (off, bytes) = (first * SUB, n * SUB);
             // Every view, or the page stays in memory through the others.
-            let all = title.iter().copied().chain(window).fold(true, |all, v| reset(v + off, bytes) && all);
+            let all = title.iter().copied().chain(window).all(|v| reset(v + off, bytes));
             if all {
                 done |= (((1u32 << n) - 1) << first) as u16;
                 views.extend(title.iter().map(|&v| (v + off, bytes)));
@@ -446,6 +446,33 @@ pub(crate) fn restore(at: usize, len: usize) -> u64 {
     restored
 }
 
+/// Why pages were or were not given up, counted, logged every 5 s.
+static WHY: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
+static WHY_LOGGED: AtomicU64 = AtomicU64::new(0);
+
+fn why(i: usize) {
+    WHY[i].fetch_add(1, Relaxed);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    let last = WHY_LOGGED.load(Relaxed);
+    if now >= last + 5000 && WHY_LOGGED.compare_exchange(last, now, Relaxed, Relaxed).is_ok() {
+        let w: Vec<u64> = WHY.iter().map(|w| w.load(Relaxed)).collect();
+        tracing::info!(
+            give_no_physical_pieces = w[0],
+            give_page_without_record = w[1],
+            give_no_whole_4k_recorded = w[2],
+            give_page_tried = w[3],
+            written_with_replay = w[4],
+            written_without_replay = w[5],
+            written_page_not_in_table = w[6],
+            written_page_recorded = w[7],
+            given_kb = COUNTS[1].load(Relaxed) >> 10,
+            refused_kb = COUNTS[4].load(Relaxed) >> 10,
+            trimmed_kb = COUNTS[6].load(Relaxed) >> 10,
+            "texture discard, title side (CRAUDELARPER_TEX_DISCARD)"
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{SUB, covered, inside, meeting, runs};
@@ -476,32 +503,5 @@ mod tests {
         assert!(covered(&spans, 0, super::PAGE));
         trim(&mut spans, 0, super::PAGE);
         assert!(spans.is_empty());
-    }
-}
-
-/// Why pages were or were not given up, counted, logged every 5 s.
-static WHY: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
-static WHY_LOGGED: AtomicU64 = AtomicU64::new(0);
-
-fn why(i: usize) {
-    WHY[i].fetch_add(1, Relaxed);
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
-    let last = WHY_LOGGED.load(Relaxed);
-    if now >= last + 5000 && WHY_LOGGED.compare_exchange(last, now, Relaxed, Relaxed).is_ok() {
-        let w: Vec<u64> = WHY.iter().map(|w| w.load(Relaxed)).collect();
-        tracing::info!(
-            give_no_physical_pieces = w[0],
-            give_page_without_record = w[1],
-            give_no_whole_4k_recorded = w[2],
-            give_page_tried = w[3],
-            written_with_replay = w[4],
-            written_without_replay = w[5],
-            written_page_not_in_table = w[6],
-            written_page_recorded = w[7],
-            given_kb = COUNTS[1].load(Relaxed) >> 10,
-            refused_kb = COUNTS[4].load(Relaxed) >> 10,
-            trimmed_kb = COUNTS[6].load(Relaxed) >> 10,
-            "texture discard, title side (CRAUDELARPER_TEX_DISCARD)"
-        );
     }
 }
